@@ -1,60 +1,81 @@
 <!DOCTYPE html>
+<!-- ============================================================================
+     ADLIB SYNTH — a single voice of the 1987 AdLib card (Yamaha YM3812 / OPL2)
+     Everything (page + styling + the sound engine) lives in this one file.
+     Three languages are used:
+       - HTML  : the structure you see (sliders, buttons, piano keys)
+       - CSS   : the styling (colors, layout, the look of the keys)   -> in <style>
+       - JavaScript : the behavior AND the actual sound math          -> in <script>
+     Nothing is sent to the internet — all sound is calculated on your computer.
+============================================================================ -->
 <html lang="en">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta charset="UTF-8" />                                  <!-- use standard text encoding -->
+<meta name="viewport" content="width=device-width, initial-scale=1.0" /> <!-- look right on phones -->
 <title>AdLib Synth — OPL2 Single Voice</title>
+
+<!-- ============================ CSS: ALL THE STYLING ============================ -->
 <style>
+  /* :root holds reusable color values. Define a color once here, use it everywhere
+     below by writing var(--name). Change a color here -> it updates across the page. */
   :root{
     --bg:#0e0f13; --panel:#171922; --panel2:#1e2130; --ink:#e8eaf2;
     --muted:#8b90a6; --accent:#ffb000; --accent2:#36c5f0; --line:#2a2e3e;
     --white:#f2f3f8; --black:#14151c;
   }
-  *{box-sizing:border-box}
+  *{box-sizing:border-box}                                /* makes sizing/padding behave predictably */
+  /* The page background, font, and overall padding */
   body{
     margin:0; font-family:"Segoe UI",system-ui,-apple-system,sans-serif;
-    background:radial-gradient(1200px 600px at 50% -10%, #1a1d2a, var(--bg));
+    background:radial-gradient(1200px 600px at 50% -10%, #1a1d2a, var(--bg)); /* soft glow at top */
     color:var(--ink); padding:24px; min-height:100vh;
   }
-  h1{margin:0 0 2px; font-size:24px; letter-spacing:.5px}
-  h1 .amber{color:var(--accent)}
-  .sub{color:var(--muted); font-size:13px; margin-bottom:18px}
-  .wrap{max-width:1080px; margin:0 auto}
-  .row{display:flex; gap:16px; flex-wrap:wrap}
+  h1{margin:0 0 2px; font-size:24px; letter-spacing:.5px}  /* the main title */
+  h1 .amber{color:var(--accent)}                           /* makes the word "AdLib" amber */
+  .sub{color:var(--muted); font-size:13px; margin-bottom:18px} /* the grey subtitle line */
+  .wrap{max-width:1080px; margin:0 auto}                   /* center the page, cap its width */
+  .row{display:flex; gap:16px; flex-wrap:wrap}             /* lay panels side-by-side, wrap if narrow */
+  /* A "panel" is one of the bordered boxes (Modulator, Carrier, Channel) */
   .panel{
     background:linear-gradient(180deg,var(--panel),var(--panel2));
     border:1px solid var(--line); border-radius:12px; padding:16px; flex:1; min-width:300px;
     box-shadow:0 8px 30px rgba(0,0,0,.35);
   }
   .panel h2{margin:0 0 12px; font-size:14px; text-transform:uppercase; letter-spacing:1.5px; color:var(--accent2)}
-  .panel.mod h2{color:var(--accent)}
+  .panel.mod h2{color:var(--accent)}                       /* modulator panel heading = amber */
+  /* ".ctrl" is one row: a label, a slider, and the number readout */
   .ctrl{display:grid; grid-template-columns:96px 1fr 46px; align-items:center; gap:10px; margin:9px 0}
   .ctrl label{font-size:12px; color:var(--muted)}
-  .ctrl output{font-size:12px; text-align:right; font-variant-numeric:tabular-nums; color:var(--ink)}
-  input[type=range]{width:100%; accent-color:var(--accent)}
-  .panel.car input[type=range]{accent-color:var(--accent2)}
+  .ctrl output{font-size:12px; text-align:right; font-variant-numeric:tabular-nums; color:var(--ink)} /* the live number */
+  input[type=range]{width:100%; accent-color:var(--accent)} /* slider color = amber... */
+  .panel.car input[type=range]{accent-color:var(--accent2)} /* ...but blue inside the Carrier panel */
   select{background:var(--black); color:var(--ink); border:1px solid var(--line); border-radius:6px; padding:5px; font-size:12px}
+  /* The checkbox row at the bottom of each operator (Tremolo, Vibrato, etc.) */
   .flags{display:flex; gap:14px; flex-wrap:wrap; margin-top:10px; padding-top:10px; border-top:1px dashed var(--line)}
   .flags label{font-size:12px; color:var(--muted); display:flex; align-items:center; gap:5px; cursor:pointer}
   .chrow{display:flex; gap:20px; align-items:center; flex-wrap:wrap}
+  /* The FM/AM toggle is a "segmented" control (two joined buttons) */
   .seg{display:flex; border:1px solid var(--line); border-radius:8px; overflow:hidden}
   .seg button{background:var(--black); color:var(--muted); border:0; padding:8px 14px; cursor:pointer; font-size:12px}
-  .seg button.on{background:var(--accent); color:#000; font-weight:600}
+  .seg button.on{background:var(--accent); color:#000; font-weight:600} /* highlight the active choice */
+  /* The preset buttons (Electric Piano, Brass, ...) */
   .presets button{background:var(--panel2); color:var(--ink); border:1px solid var(--line);
     border-radius:8px; padding:8px 12px; margin:4px 4px 0 0; cursor:pointer; font-size:12px}
   .presets button:hover{border-color:var(--accent)}
   .kbWrap{margin-top:16px}
+  /* The piano: a flex row of white keys, with black keys positioned on top */
   .piano{position:relative; height:170px; user-select:none; touch-action:none;
     background:#0a0b10; border:1px solid var(--line); border-radius:10px; padding:10px; display:flex}
   .key{position:relative; flex:1; border:1px solid #000; border-radius:0 0 6px 6px; background:var(--white);
     display:flex; align-items:flex-end; justify-content:center; padding-bottom:8px; font-size:10px; color:#555; cursor:pointer}
   .key.black{position:absolute; width:5%; height:60%; background:var(--black); color:#aaa; z-index:2; border-radius:0 0 4px 4px}
-  .key.active{background:var(--accent)}
-  .key.black.active{background:var(--accent2)}
+  .key.active{background:var(--accent)}                    /* a held white key glows amber */
+  .key.black.active{background:var(--accent2)}             /* a held black key glows blue */
   .hint{color:var(--muted); font-size:12px; margin-top:8px}
   .topbar{display:flex; align-items:center; gap:16px; flex-wrap:wrap; margin-bottom:14px}
   .power{background:var(--accent); color:#000; border:0; border-radius:8px; padding:10px 18px; font-weight:700; cursor:pointer}
   .master{display:flex; align-items:center; gap:8px}
+  /* The collapsible explainer box at the bottom */
   details{margin-top:22px; background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:6px 16px}
   details summary{cursor:pointer; padding:10px 0; color:var(--accent2); font-weight:600}
   details p,details li{color:var(--muted); font-size:13px; line-height:1.55}
@@ -62,23 +83,27 @@
 </style>
 </head>
 <body>
+<!-- ============================ HTML: THE VISIBLE PAGE ============================ -->
 <div class="wrap">
   <h1><span class="amber">AdLib</span> Synth — Single Voice <span style="font-size:13px;color:var(--muted)">(Yamaha YM3812 / OPL2)</span></h1>
   <div class="sub">One 2-operator FM channel, just like one voice of the 1987 AdLib card. Tweak the operators, then play your keyboard.</div>
 
+  <!-- Top bar: the power button, master volume, and preset buttons (filled in by JS) -->
   <div class="topbar">
     <button class="power" id="power">▶ Power On (click to enable audio)</button>
     <div class="master">
       <span style="font-size:12px;color:var(--muted)">Master</span>
       <input type="range" id="master" min="0" max="100" value="70" style="width:140px">
     </div>
-    <div class="presets" id="presets"></div>
+    <div class="presets" id="presets"></div>             <!-- preset buttons get added here by JavaScript -->
   </div>
 
   <div class="row">
-    <!-- MODULATOR -->
+    <!-- ===== OPERATOR 1: THE MODULATOR (you don't hear it; it shapes operator 2) ===== -->
     <div class="panel mod">
       <h2>Operator 1 — Modulator</h2>
+      <!-- Each row below: a label, a control (slider or dropdown), and a number readout.
+           The id="..." is the name JavaScript uses to find this control and read its value. -->
       <div class="ctrl"><label>Waveform</label>
         <select id="wf1"><option value="0">Sine</option><option value="1">Half-Sine</option><option value="2">Abs-Sine</option><option value="3">Quarter-Sine</option></select>
         <output></output></div>
@@ -89,7 +114,7 @@
       <div class="ctrl"><label>Sustain Lvl</label><input type="range" id="sl1" min="0" max="15" value="2"><output></output></div>
       <div class="ctrl"><label>Release</label><input type="range" id="rr1" min="0" max="15" value="6"><output></output></div>
       <div class="ctrl"><label>Key Scale Lvl</label><input type="range" id="ksl1" min="0" max="3" value="0"><output></output></div>
-      <div class="flags">
+      <div class="flags">                                <!-- on/off switches for this operator -->
         <label><input type="checkbox" id="egt1" checked>Sustain (EGT)</label>
         <label><input type="checkbox" id="am1">Tremolo (AM)</label>
         <label><input type="checkbox" id="vib1">Vibrato</label>
@@ -97,7 +122,7 @@
       </div>
     </div>
 
-    <!-- CARRIER -->
+    <!-- ===== OPERATOR 2: THE CARRIER (this is the one you actually hear) ===== -->
     <div class="panel car">
       <h2>Operator 2 — Carrier</h2>
       <div class="ctrl"><label>Waveform</label>
@@ -119,7 +144,7 @@
     </div>
   </div>
 
-  <!-- CHANNEL -->
+  <!-- ===== CHANNEL settings that affect both operators together ===== -->
   <div class="panel" style="margin-top:16px">
     <h2>Channel</h2>
     <div class="chrow">
@@ -128,6 +153,7 @@
       </div>
       <div>
         <div style="font-size:12px;color:var(--muted);margin-bottom:6px">Connection (algorithm)</div>
+        <!-- FM = operators stacked (1 shapes 2). AM = operators blended side-by-side. -->
         <div class="seg" id="conn">
           <button data-v="0" class="on">FM &nbsp;(1→2)</button>
           <button data-v="1">AM &nbsp;(1+2)</button>
@@ -136,16 +162,17 @@
     </div>
   </div>
 
-  <!-- KEYBOARD -->
+  <!-- ===== THE PIANO (keys are generated by JavaScript in buildPiano) ===== -->
   <div class="kbWrap">
     <div class="piano" id="piano"></div>
     <div class="hint">Play with your computer keys: <code>A W S E D F T G Y H U J K</code> (C through C). Use <code>Z</code> / <code>X</code> to change octave. Or click the keys.</div>
   </div>
 
+  <!-- ===== The collapsible "what is this" explainer ===== -->
   <details>
     <summary>What is this? — the AdLib card, its chip, and the parameters</summary>
     <p><b>The card.</b> The AdLib Music Synthesizer Card (Ad Lib Inc., Quebec, 1987) was the first widely adopted PC sound card. It made sound using <b>FM (frequency-modulation) synthesis</b> rather than samples.</p>
-    <p><b>The chip.</b> AdLib used the <b>Yamaha YM3812</b>, better known as <b>OPL2</b> ("FM Operator Type-L 2"), paired with a YM3014B DAC. OPL2 provides <b>9 channels</b>, each built from <b>2 operators</b> (an early AdLib prototype used the YM3526/OPL; production cards shipped the YM3812).</p>
+    <p><b>The chip.</b> AdLib used the <b>Yamaha YM3812</b>, better known as <b>OPL2</b> ("FM Operator Type-L 2"), paired with a YM3014B DAC. OPL2 provides <b>9 channels</b>, each built from <b>2 operators</b> (an early AdLib prototype used the YM3526/OPL; production cards shipped the YM3812 OPL2).</p>
     <p><b>The voice.</b> Each operator is a sine-family oscillator with its own envelope. In <b>FM mode</b> operator 1 (the <i>modulator</i>) bends the pitch of operator 2 (the <i>carrier</i>), creating rich harmonics. In <b>AM mode</b> the two operators simply add together. This page is exactly <b>one</b> such channel.</p>
     <p><b>Per-operator parameters (the things you can set):</b></p>
     <ul>
@@ -163,48 +190,83 @@
   </details>
 </div>
 
+<!-- ============================ JavaScript: BEHAVIOR + SOUND ============================ -->
 <script>
-// ---------- OPL2-style FM engine, generated as an AudioWorklet via Blob URL ----------
+// ============================================================================
+//  PART 1 — THE SOUND ENGINE
+//  The text below (inside the backticks) is a separate little program that runs
+//  on the browser's dedicated audio thread (an "AudioWorklet"). It is the part
+//  that actually CALCULATES the AdLib sound, sample by sample. We keep it as text
+//  here and hand it to the browser further down (see "powerOn").
+// ============================================================================
 const WORKLET_SRC = `
+
+// A lookup table for the "Frequency Multiplier" knob. The knob is 0..15; this
+// turns each setting into the actual pitch ratio the OPL2 chip used.
 const MULT = [0.5,1,2,3,4,5,6,7,8,9,10,10,12,12,15,15];
+
+// Given a waveform type (0-3) and a position in the wave's cycle ("ph" = phase,
+// 0.0 to 1.0), return the height of the wave at that point. These are the four
+// OPL2 shapes, built by reshaping a normal sine wave.
 function wave(type, ph){
-  ph = ph - Math.floor(ph);
-  const s = Math.sin(2*Math.PI*ph);
-  if(type===0) return s;
-  if(type===1) return ph<0.5 ? s : 0;
-  if(type===2) return Math.abs(s);
-  const q = ph % 0.5; return q<0.25 ? Math.abs(s) : 0;
+  ph = ph - Math.floor(ph);            // keep phase in the 0..1 range (wrap around)
+  const s = Math.sin(2*Math.PI*ph);    // a normal sine wave
+  if(type===0) return s;                       // 0: full Sine
+  if(type===1) return ph<0.5 ? s : 0;          // 1: Half-Sine (top half only)
+  if(type===2) return Math.abs(s);             // 2: Abs-Sine (flip the bottom up)
+  const q = ph % 0.5; return q<0.25 ? Math.abs(s) : 0;  // 3: Quarter-Sine (pulses)
 }
+
+// The envelope knobs (Attack/Decay/Release) are 0..15. Higher = faster.
+// This converts a knob value into an actual time in seconds.
 function rateToTime(r){ r=Math.max(0,Math.min(15,r)); return 0.0008*Math.pow(3125,(15-r)/15); }
+// "Total Level" 0..63 -> a volume multiplier (0 = full, 63 = near silent).
 function tlAmp(tl){ return Math.pow(10, -tl*0.75/20); }
+// "Sustain Level" 0..15 -> the volume the note holds at after Decay.
 function slAmp(sl){ return sl>=15 ? 0 : Math.pow(10, -sl*3/20); }
 
+// One operator = one oscillator with its own volume envelope.
 class Op{
-  constructor(){ this.phase=0; this.level=0; this.state='off'; this.last1=0; this.last2=0; }
-  noteOn(){ this.state='attack'; }
-  noteOff(){ if(this.state!=='off') this.state='release'; }
+  constructor(){
+    this.phase=0;        // where we are in the wave's cycle
+    this.level=0;        // current volume (0..1), shaped by the envelope below
+    this.state='off';    // which envelope stage we're in
+    this.last1=0; this.last2=0;  // remembers the last two outputs (used for Feedback)
+  }
+  noteOn(){ this.state='attack'; }                          // key pressed -> start rising
+  noteOff(){ if(this.state!=='off') this.state='release'; } // key released -> start fading
+  // env() advances the volume envelope by one sample and returns the new volume.
+  // This is the classic ADSR shape: rise (attack), fall (decay), hold (sustain), fade (release).
   env(d, sr){
     switch(this.state){
       case 'attack':{ this.level += 1/(d.at*sr); if(this.level>=1){this.level=1; this.state='decay';} break; }
       case 'decay':{ this.level -= (1-d.sl)/(d.dt*sr); if(this.level<=d.sl){ this.level=d.sl; this.state='sustain'; } break; }
-      case 'sustain':{ if(!d.egt){ this.level -= 1/(d.rt*sr); if(this.level<=0){this.level=0; this.state='off';} } break; }
+      case 'sustain':{ if(!d.egt){ this.level -= 1/(d.rt*sr); if(this.level<=0){this.level=0; this.state='off';} } break; } // hold OR slowly fade
       case 'release':{ this.level -= 1/(d.rt*sr); if(this.level<=0){this.level=0; this.state='off';} break; }
     }
     return this.level;
   }
 }
 
+// The whole voice: two operators plus the channel settings. The browser calls
+// process() over and over, asking for the next batch of audio samples.
 class OPL2Voice extends AudioWorkletProcessor{
   constructor(){
     super();
+    // p = the current value of every knob/switch. Starts at sensible defaults;
+    // gets updated whenever you move a control (see the message handler below).
     this.p = {
-      wf1:0,mult1:1,tl1:10,ar1:15,dr1:6,sl1:2,rr1:6,ksl1:0,egt1:1,am1:0,vib1:0,ksr1:0,
-      wf2:0,mult2:1,tl2:0,ar2:15,dr2:4,sl2:0,rr2:7,ksl2:0,egt2:1,am2:0,vib2:0,ksr2:0,
-      fb:0, conn:0, master:0.7
+      wf1:0,mult1:1,tl1:10,ar1:15,dr1:6,sl1:2,rr1:6,ksl1:0,egt1:1,am1:0,vib1:0,ksr1:0,  // operator 1
+      wf2:0,mult2:1,tl2:0,ar2:15,dr2:4,sl2:0,rr2:7,ksl2:0,egt2:1,am2:0,vib2:0,ksr2:0,    // operator 2
+      fb:0, conn:0, master:0.7                                                            // channel
     };
-    this.op1=new Op(); this.op2=new Op();
-    this.freq=440; this.midi=69; this.lfo=0;
-    this.recalc();
+    this.op1=new Op(); this.op2=new Op();          // the two operators
+    this.freq=440; this.midi=69; this.lfo=0;       // current note pitch + a clock for wobble effects
+    this.recalc();                                 // pre-compute derived values from the knobs
+
+    // The main page talks to this engine by sending it messages. Two kinds:
+    //   - 'param' : a knob moved -> store its new value
+    //   - 'note'  : a key went down or up -> start or stop a note
     this.port.onmessage=(e)=>{
       const m=e.data;
       if(m.type==='param'){ this.p[m.name]=m.value; this.recalc(); }
@@ -214,122 +276,150 @@ class OPL2Voice extends AudioWorkletProcessor{
       }
     };
   }
+  // derive() turns the raw knob numbers for one operator into the actual values
+  // the math needs (times, volume multipliers, pitch ratio, etc.).
   derive(i){
     const p=this.p, sr=sampleRate;
-    // key scale rate: higher notes -> faster envelopes
+    // Key Scale Rate: if on, higher notes get faster envelopes (like real instruments).
     const ksrShift = p['ksr'+i] ? Math.floor((this.midi-60)/12) : 0;
     const r=(v)=>Math.max(0,Math.min(15, v+ksrShift));
-    // key scale level attenuation (dB) by octaves above C4
+    // Key Scale Level: higher notes are made quieter.
     const kslPerOct=[0,1.5,3,6][p['ksl'+i]];
     const kslDb=Math.max(0, kslPerOct*(this.midi-60)/12);
     return {
-      at:rateToTime(r(p['ar'+i])), dt:rateToTime(r(p['dr'+i])), rt:rateToTime(r(p['rr'+i])),
-      sl:slAmp(p['sl'+i]), tl:tlAmp(p['tl'+i])*Math.pow(10,-kslDb/20),
+      at:rateToTime(r(p['ar'+i])), dt:rateToTime(r(p['dr'+i])), rt:rateToTime(r(p['rr'+i])), // ADSR times
+      sl:slAmp(p['sl'+i]),                                          // sustain volume
+      tl:tlAmp(p['tl'+i])*Math.pow(10,-kslDb/20),                   // overall volume (incl. key-scaling)
       mult:MULT[p['mult'+i]], wf:p['wf'+i], egt:p['egt'+i], am:p['am'+i], vib:p['vib'+i]
     };
   }
-  recalc(){ this.d1=this.derive(1); this.d2=this.derive(2); }
+  recalc(){ this.d1=this.derive(1); this.d2=this.derive(2); }   // refresh both operators' derived values
+
+  // process() is the heartbeat: it fills "out" with the next ~128 sound samples.
   process(_in, outputs){
     const out=outputs[0], sr=sampleRate, p=this.p, d1=this.d1, d2=this.d2;
-    const base=this.freq/sr;
-    const fbAmt = p.fb===0 ? 0 : p.fb/7;
-    for(let n=0;n<out[0].length;n++){
-      this.lfo += 1/sr;
-      const vibLfo = Math.sin(2*Math.PI*6.06*this.lfo)*0.006;   // ~6Hz pitch wobble
-      const tremLfo = (0.5+0.5*Math.sin(2*Math.PI*3.7*this.lfo))*0.06; // amplitude wobble
+    const base=this.freq/sr;                          // how far the wave advances each sample
+    const fbAmt = p.fb===0 ? 0 : p.fb/7;              // feedback strength (0 = off)
 
-      // Operator 1 (modulator, with feedback)
-      const f1 = base*d1.mult*(1 + (d1.vib?vibLfo:0));
-      const e1 = this.op1.env(d1, sr);
-      const fb = fbAmt ? (this.op1.last1+this.op1.last2)*0.5*fbAmt : 0;
-      let o1 = wave(d1.wf, this.op1.phase + fb) * e1 * d1.tl * (d1.am?(1-tremLfo):1);
-      this.op1.last2=this.op1.last1; this.op1.last1=o1;
-      this.op1.phase += f1; if(this.op1.phase>1e6) this.op1.phase-=1e6;
+    for(let n=0;n<out[0].length;n++){                 // for each individual sound sample...
+      this.lfo += 1/sr;                                                       // advance the wobble clock
+      const vibLfo = Math.sin(2*Math.PI*6.06*this.lfo)*0.006;                 // ~6 Hz pitch wobble (vibrato)
+      const tremLfo = (0.5+0.5*Math.sin(2*Math.PI*3.7*this.lfo))*0.06;        // ~4 Hz volume wobble (tremolo)
 
-      // Operator 2 (carrier)
+      // --- Operator 1 (the modulator). It can also feed back into itself. ---
+      const f1 = base*d1.mult*(1 + (d1.vib?vibLfo:0));            // its pitch (optionally with vibrato)
+      const e1 = this.op1.env(d1, sr);                           // its current envelope volume
+      const fb = fbAmt ? (this.op1.last1+this.op1.last2)*0.5*fbAmt : 0;       // self-feedback amount
+      let o1 = wave(d1.wf, this.op1.phase + fb) * e1 * d1.tl * (d1.am?(1-tremLfo):1);  // its output
+      this.op1.last2=this.op1.last1; this.op1.last1=o1;          // remember outputs for next feedback
+      this.op1.phase += f1; if(this.op1.phase>1e6) this.op1.phase-=1e6;       // move the wave forward
+
+      // --- Operator 2 (the carrier — what you hear). ---
       const f2 = base*d2.mult*(1 + (d2.vib?vibLfo:0));
       const e2 = this.op2.env(d2, sr);
       let sample;
-      if(p.conn===0){ // FM: op1 modulates op2 phase
+      if(p.conn===0){
+        // FM mode: operator 1's output is ADDED to operator 2's phase. That tiny
+        // rapid pitch-nudging is exactly what creates the rich FM harmonics.
         sample = wave(d2.wf, this.op2.phase + o1) * e2 * d2.tl * (d2.am?(1-tremLfo):1);
-      } else {          // AM: add both operators
+      } else {
+        // AM mode: the two operators are simply blended side-by-side.
         const c2 = wave(d2.wf, this.op2.phase) * e2 * d2.tl * (d2.am?(1-tremLfo):1);
         sample = (o1 + c2)*0.5;
       }
       this.op2.phase += f2; if(this.op2.phase>1e6) this.op2.phase-=1e6;
 
+      // tanh() gently rounds off peaks (prevents harsh clipping); then apply master volume.
       const v = Math.tanh(sample*1.6) * 0.32 * p.master;
-      for(let c=0;c<out.length;c++) out[c][n]=v;
+      for(let c=0;c<out.length;c++) out[c][n]=v;     // write the same sample to left + right channels
     }
-    return true;
+    return true;                                     // "true" = keep me running
   }
 }
-registerProcessor('opl2-voice', OPL2Voice);
+registerProcessor('opl2-voice', OPL2Voice);          // give the engine a name the page can load by
 `;
 
-let ctx, node, ready=false;
+// ============================================================================
+//  PART 2 — STARTING THE AUDIO
+//  Browsers won't make sound until the user clicks something. powerOn() runs on
+//  the first click: it boots the audio system and loads the engine above.
+// ============================================================================
+let ctx, node, ready=false;          // ctx = the audio system; node = our running engine
 async function powerOn(){
-  if(ready) return;
-  ctx = new (window.AudioContext||window.webkitAudioContext)();
+  if(ready) return;                  // only set up once
+  ctx = new (window.AudioContext||window.webkitAudioContext)();   // the browser's audio engine
+  // Turn the engine text above into something the browser can load, then load it.
   const url = URL.createObjectURL(new Blob([WORKLET_SRC],{type:'application/javascript'}));
   await ctx.audioWorklet.addModule(url);
-  node = new AudioWorkletNode(ctx,'opl2-voice',{outputChannelCount:[2]});
-  node.connect(ctx.destination);
+  node = new AudioWorkletNode(ctx,'opl2-voice',{outputChannelCount:[2]});  // create our voice (stereo)
+  node.connect(ctx.destination);     // plug it into the speakers
   ready=true;
   document.getElementById('power').textContent='● Powered On';
   document.getElementById('power').style.background='#2ecc71';
-  pushAll();
+  pushAll();                         // send every current knob value to the engine
 }
+// Send one knob's value to the sound engine.
 function setParam(name,value){ if(node) node.port.postMessage({type:'param',name,value:+value}); }
 
-// ---------- wire up controls ----------
+// ============================================================================
+//  PART 3 — CONNECTING THE KNOBS TO THE ENGINE
+//  Lists of which controls exist, then code that makes each one talk to the engine.
+// ============================================================================
 const PARAMS=['wf1','mult1','tl1','ar1','dr1','sl1','rr1','ksl1',
-              'wf2','mult2','tl2','ar2','dr2','sl2','rr2','ksl2','fb','master'];
-const FLAGS=['egt1','am1','vib1','ksr1','egt2','am2','vib2','ksr2'];
+              'wf2','mult2','tl2','ar2','dr2','sl2','rr2','ksl2','fb','master'];  // sliders + dropdowns
+const FLAGS=['egt1','am1','vib1','ksr1','egt2','am2','vib2','ksr2'];               // on/off checkboxes
+
+// For a slider: show its number on screen AND send the value to the engine when moved.
 function bindRange(id){
   const el=document.getElementById(id);
   const out=el.parentElement.querySelector('output');
   const upd=()=>{ if(out) out.textContent=el.value; setParam(id, id==='master'?el.value/100:el.value); };
-  el.addEventListener('input',upd); upd();
+  el.addEventListener('input',upd); upd();   // run once now to show the starting value
 }
+// Hook up every control: dropdowns on "change", sliders via bindRange above.
 PARAMS.forEach(id=>{ const el=document.getElementById(id); if(el.tagName==='SELECT'){ el.addEventListener('change',()=>setParam(id,el.value)); } else bindRange(id); });
+// Hook up every checkbox: send 1 when ticked, 0 when not.
 FLAGS.forEach(id=>{ const el=document.getElementById(id); el.addEventListener('change',()=>setParam(id, el.checked?1:0)); });
-// connection segmented control
+// The FM/AM toggle: highlight the clicked button and tell the engine which mode.
 document.querySelectorAll('#conn button').forEach(b=>b.addEventListener('click',()=>{
   document.querySelectorAll('#conn button').forEach(x=>x.classList.remove('on'));
   b.classList.add('on'); setParam('conn', b.dataset.v);
 }));
+// Send the current value of EVERY control to the engine (used right after power-on).
 function pushAll(){
   PARAMS.forEach(id=>{ const el=document.getElementById(id); setParam(id, id==='master'?el.value/100:el.value); });
   FLAGS.forEach(id=>{ const el=document.getElementById(id); setParam(id, el.checked?1:0); });
   const on=document.querySelector('#conn button.on'); setParam('conn', on?on.dataset.v:0);
 }
 
-// ---------- keyboard / piano ----------
-let octave=4;
-const NOTES=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
-const isBlack=n=>NOTES[n%12].includes('#');
+// ============================================================================
+//  PART 4 — THE PIANO (building the keys + handling clicks)
+// ============================================================================
+let octave=4;                                          // which octave the keyboard is centered on
+const NOTES=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];   // the 12 notes
+const isBlack=n=>NOTES[n%12].includes('#');            // is this note a black key?
+// Convert a note number (MIDI) into its pitch in Hertz (the actual frequency).
 function midiToFreq(m){ return 440*Math.pow(2,(m-69)/12); }
 
 const piano=document.getElementById('piano');
+// buildPiano() draws the keys for the current octave.
 function buildPiano(){
-  piano.innerHTML='';
-  const startMidi=(octave+1)*12; // C of current octave
-  const whites=[]; const layout=[];
-  for(let i=0;i<=12;i++){ layout.push(startMidi+i); } // C..C (2 octaves span shown as 1.x)
-  // build white keys first
+  piano.innerHTML='';                                  // clear any existing keys
+  const startMidi=(octave+1)*12;                       // the first note (C) of this octave
+  const layout=[];
+  for(let i=0;i<=12;i++){ layout.push(startMidi+i); }  // one octave: C up to the next C
+  // White keys go in first, as a normal row.
   const order=layout.filter(m=>!isBlack(m));
   order.forEach(m=>{
     const k=document.createElement('div'); k.className='key'; k.dataset.midi=m;
-    k.innerHTML='<span>'+NOTES[m%12]+(Math.floor(m/12)-1)+'</span>';
-    piano.appendChild(k); whites.push(k);
+    k.innerHTML='<span>'+NOTES[m%12]+(Math.floor(m/12)-1)+'</span>';   // label like "C4"
+    piano.appendChild(k);
   });
-  // overlay black keys
+  // Black keys are positioned ON TOP, nudged between the right white keys.
   requestAnimationFrame(()=>{
     const blacks=layout.filter(m=>isBlack(m));
     blacks.forEach(m=>{
-      // find preceding white key
-      let pw=m-1; while(isBlack(pw)) pw--;
+      let pw=m-1; while(isBlack(pw)) pw--;             // find the white key just below it
       const wEl=piano.querySelector('.key[data-midi="'+pw+'"]');
       if(!wEl) return;
       const k=document.createElement('div'); k.className='key black'; k.dataset.midi=m;
@@ -338,37 +428,45 @@ function buildPiano(){
       piano.appendChild(k);
     });
   });
-  bindPointer();
+  bindPointer();                                       // make the new keys respond to clicks
 }
+// Make each key start a note when pressed and stop it when released.
 function bindPointer(){
   piano.querySelectorAll('.key').forEach(k=>{
     k.addEventListener('pointerdown',e=>{ e.preventDefault(); noteOn(+k.dataset.midi); });
     k.addEventListener('pointerup',()=>noteOff(+k.dataset.midi));
-    k.addEventListener('pointerleave',e=>{ if(e.buttons) noteOff(+k.dataset.midi); });
+    k.addEventListener('pointerleave',e=>{ if(e.buttons) noteOff(+k.dataset.midi); });  // dragged off
   });
 }
 
+// ============================================================================
+//  PART 5 — PLAYING NOTES
+//  "held" remembers which keys are down. Because a real AdLib voice is a SINGLE
+//  voice, this is monophonic: the newest pressed key wins; releasing it falls
+//  back to whatever is still held.
+// ============================================================================
 const held=new Set();
 async function noteOn(midi){
-  await powerOn(); if(ctx.state==='suspended') ctx.resume();
+  await powerOn(); if(ctx.state==='suspended') ctx.resume();   // make sure audio is running
   held.add(midi);
-  node.port.postMessage({type:'note',on:true,freq:midiToFreq(midi),midi});
-  const el=piano.querySelector('.key[data-midi="'+midi+'"]'); if(el) el.classList.add('active');
+  node.port.postMessage({type:'note',on:true,freq:midiToFreq(midi),midi});   // tell the engine: play this
+  const el=piano.querySelector('.key[data-midi="'+midi+'"]'); if(el) el.classList.add('active'); // light it up
 }
 function noteOff(midi){
   held.delete(midi);
   const el=piano.querySelector('.key[data-midi="'+midi+'"]'); if(el) el.classList.remove('active');
-  if(held.size===0){ node && node.port.postMessage({type:'note',on:false}); }
-  else { const last=[...held].pop(); node && node.port.postMessage({type:'note',on:true,freq:midiToFreq(last),midi:last}); }
+  if(held.size===0){ node && node.port.postMessage({type:'note',on:false}); }   // nothing held -> stop
+  else { const last=[...held].pop(); node && node.port.postMessage({type:'note',on:true,freq:midiToFreq(last),midi:last}); } // fall back to a still-held key
 }
 
-// computer keyboard mapping
+// --- Let the computer keyboard play notes too. ---
+// This maps letter keys to note positions: a=C, w=C#, s=D, and so on.
 const KEYMAP={a:0,w:1,s:2,e:3,d:4,f:5,t:6,g:7,y:8,h:9,u:10,j:11,k:12,o:13,l:14,p:15};
-const downKeys=new Set();
+const downKeys=new Set();                              // prevents auto-repeat from retriggering
 window.addEventListener('keydown',e=>{
   const k=e.key.toLowerCase();
-  if(k==='z'){ octave=Math.max(1,octave-1); buildPiano(); return; }
-  if(k==='x'){ octave=Math.min(7,octave+1); buildPiano(); return; }
+  if(k==='z'){ octave=Math.max(1,octave-1); buildPiano(); return; }   // octave down
+  if(k==='x'){ octave=Math.min(7,octave+1); buildPiano(); return; }   // octave up
   if(k in KEYMAP && !downKeys.has(k)){ downKeys.add(k); noteOn((octave+1)*12+KEYMAP[k]); }
 });
 window.addEventListener('keyup',e=>{
@@ -376,7 +474,10 @@ window.addEventListener('keyup',e=>{
   if(k in KEYMAP){ downKeys.delete(k); noteOff((octave+1)*12+KEYMAP[k]); }
 });
 
-// ---------- presets ----------
+// ============================================================================
+//  PART 6 — PRESETS
+//  Each preset is just a bundle of knob values that recreates a familiar sound.
+// ============================================================================
 const PRESETS={
   'Electric Piano':{wf1:0,mult1:1,tl1:18,ar1:15,dr1:6,sl1:3,rr1:6,wf2:0,mult2:1,tl2:0,ar2:15,dr2:5,sl2:2,rr2:6,fb:1,conn:0,egt1:0,egt2:0},
   'Brass':{wf1:0,mult1:1,tl1:8,ar1:12,dr1:4,sl1:1,rr1:7,wf2:0,mult2:1,tl2:0,ar2:11,dr2:3,sl2:0,rr2:7,fb:2,conn:0,egt1:1,egt2:1},
@@ -385,24 +486,29 @@ const PRESETS={
   'Wood Bass':{wf1:0,mult1:1,tl1:14,ar1:15,dr1:8,sl1:4,rr1:7,wf2:0,mult2:1,tl2:0,ar2:15,dr2:7,sl2:3,rr2:7,fb:3,conn:0,egt1:0,egt2:0},
   'Buzzy Lead':{wf1:3,mult1:2,tl1:6,ar1:15,dr1:5,sl1:2,rr1:6,wf2:1,mult2:1,tl2:0,ar2:15,dr2:4,sl2:1,rr2:6,fb:4,conn:0,egt1:1,egt2:1}
 };
+// Build a button for each preset.
 const presetBox=document.getElementById('presets');
 Object.keys(PRESETS).forEach(name=>{
   const b=document.createElement('button'); b.textContent=name;
   b.addEventListener('click',()=>applyPreset(PRESETS[name])); presetBox.appendChild(b);
 });
+// applyPreset() moves every control to the preset's value (which also updates the engine).
 function applyPreset(p){
   for(const [id,v] of Object.entries(p)){
     const el=document.getElementById(id); if(!el) continue;
     if(id==='conn'){ document.querySelectorAll('#conn button').forEach(x=>x.classList.toggle('on',+x.dataset.v===v)); setParam('conn',v); continue; }
     if(el.type==='checkbox'){ el.checked=!!v; el.dispatchEvent(new Event('change')); continue; }
     el.value=v;
-    el.dispatchEvent(new Event(el.tagName==='SELECT'?'change':'input'));
+    el.dispatchEvent(new Event(el.tagName==='SELECT'?'change':'input'));   // fake a user move so it updates
   }
 }
 
-document.getElementById('power').addEventListener('click',powerOn);
-buildPiano();
-window.addEventListener('resize',()=>buildPiano());
+// ============================================================================
+//  PART 7 — START EVERYTHING
+// ============================================================================
+document.getElementById('power').addEventListener('click',powerOn);   // the Power On button
+buildPiano();                                                         // draw the keyboard now
+window.addEventListener('resize',()=>buildPiano());                   // redraw if the window resizes
 </script>
 </body>
 </html>
