@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AdLib Synth — OPL2 Single Voice</title>
+<style>
+  :root{
+    --bg:#0e0f13; --panel:#171922; --panel2:#1e2130; --ink:#e8eaf2;
+    --muted:#8b90a6; --accent:#ffb000; --accent2:#36c5f0; --line:#2a2e3e;
+    --white:#f2f3f8; --black:#14151c;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; font-family:"Segoe UI",system-ui,-apple-system,sans-serif;
+    background:radial-gradient(1200px 600px at 50% -10%, #1a1d2a, var(--bg));
+    color:var(--ink); padding:24px; min-height:100vh;
+  }
+  h1{margin:0 0 2px; font-size:24px; letter-spacing:.5px}
+  h1 .amber{color:var(--accent)}
+  .sub{color:var(--muted); font-size:13px; margin-bottom:18px}
+  .wrap{max-width:1080px; margin:0 auto}
+  .row{display:flex; gap:16px; flex-wrap:wrap}
+  .panel{
+    background:linear-gradient(180deg,var(--panel),var(--panel2));
+    border:1px solid var(--line); border-radius:12px; padding:16px; flex:1; min-width:300px;
+    box-shadow:0 8px 30px rgba(0,0,0,.35);
+  }
+  .panel h2{margin:0 0 12px; font-size:14px; text-transform:uppercase; letter-spacing:1.5px; color:var(--accent2)}
+  .panel.mod h2{color:var(--accent)}
+  .ctrl{display:grid; grid-template-columns:96px 1fr 46px; align-items:center; gap:10px; margin:9px 0}
+  .ctrl label{font-size:12px; color:var(--muted)}
+  .ctrl output{font-size:12px; text-align:right; font-variant-numeric:tabular-nums; color:var(--ink)}
+  input[type=range]{width:100%; accent-color:var(--accent)}
+  .panel.car input[type=range]{accent-color:var(--accent2)}
+  select{background:var(--black); color:var(--ink); border:1px solid var(--line); border-radius:6px; padding:5px; font-size:12px}
+  .flags{display:flex; gap:14px; flex-wrap:wrap; margin-top:10px; padding-top:10px; border-top:1px dashed var(--line)}
+  .flags label{font-size:12px; color:var(--muted); display:flex; align-items:center; gap:5px; cursor:pointer}
+  .chrow{display:flex; gap:20px; align-items:center; flex-wrap:wrap}
+  .seg{display:flex; border:1px solid var(--line); border-radius:8px; overflow:hidden}
+  .seg button{background:var(--black); color:var(--muted); border:0; padding:8px 14px; cursor:pointer; font-size:12px}
+  .seg button.on{background:var(--accent); color:#000; font-weight:600}
+  .presets button{background:var(--panel2); color:var(--ink); border:1px solid var(--line);
+    border-radius:8px; padding:8px 12px; margin:4px 4px 0 0; cursor:pointer; font-size:12px}
+  .presets button:hover{border-color:var(--accent)}
+  .kbWrap{margin-top:16px}
+  .piano{position:relative; height:170px; user-select:none; touch-action:none;
+    background:#0a0b10; border:1px solid var(--line); border-radius:10px; padding:10px; display:flex}
+  .key{position:relative; flex:1; border:1px solid #000; border-radius:0 0 6px 6px; background:var(--white);
+    display:flex; align-items:flex-end; justify-content:center; padding-bottom:8px; font-size:10px; color:#555; cursor:pointer}
+  .key.black{position:absolute; width:5%; height:60%; background:var(--black); color:#aaa; z-index:2; border-radius:0 0 4px 4px}
+  .key.active{background:var(--accent)}
+  .key.black.active{background:var(--accent2)}
+  .hint{color:var(--muted); font-size:12px; margin-top:8px}
+  .topbar{display:flex; align-items:center; gap:16px; flex-wrap:wrap; margin-bottom:14px}
+  .power{background:var(--accent); color:#000; border:0; border-radius:8px; padding:10px 18px; font-weight:700; cursor:pointer}
+  .master{display:flex; align-items:center; gap:8px}
+  details{margin-top:22px; background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:6px 16px}
+  details summary{cursor:pointer; padding:10px 0; color:var(--accent2); font-weight:600}
+  details p,details li{color:var(--muted); font-size:13px; line-height:1.55}
+  code{background:#000; padding:1px 5px; border-radius:4px; color:var(--accent)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1><span class="amber">AdLib</span> Synth — Single Voice <span style="font-size:13px;color:var(--muted)">(Yamaha YM3812 / OPL2)</span></h1>
+  <div class="sub">One 2-operator FM channel, just like one voice of the 1987 AdLib card. Tweak the operators, then play your keyboard.</div>
+
+  <div class="topbar">
+    <button class="power" id="power">▶ Power On (click to enable audio)</button>
+    <div class="master">
+      <span style="font-size:12px;color:var(--muted)">Master</span>
+      <input type="range" id="master" min="0" max="100" value="70" style="width:140px">
+    </div>
+    <div class="presets" id="presets"></div>
+  </div>
+
+  <div class="row">
+    <!-- MODULATOR -->
+    <div class="panel mod">
+      <h2>Operator 1 — Modulator</h2>
+      <div class="ctrl"><label>Waveform</label>
+        <select id="wf1"><option value="0">Sine</option><option value="1">Half-Sine</option><option value="2">Abs-Sine</option><option value="3">Quarter-Sine</option></select>
+        <output></output></div>
+      <div class="ctrl"><label>Freq Mult</label><input type="range" id="mult1" min="0" max="15" value="1"><output></output></div>
+      <div class="ctrl"><label>Total Level</label><input type="range" id="tl1" min="0" max="63" value="10"><output></output></div>
+      <div class="ctrl"><label>Attack</label><input type="range" id="ar1" min="0" max="15" value="15"><output></output></div>
+      <div class="ctrl"><label>Decay</label><input type="range" id="dr1" min="0" max="15" value="6"><output></output></div>
+      <div class="ctrl"><label>Sustain Lvl</label><input type="range" id="sl1" min="0" max="15" value="2"><output></output></div>
+      <div class="ctrl"><label>Release</label><input type="range" id="rr1" min="0" max="15" value="6"><output></output></div>
+      <div class="ctrl"><label>Key Scale Lvl</label><input type="range" id="ksl1" min="0" max="3" value="0"><output></output></div>
+      <div class="flags">
+        <label><input type="checkbox" id="egt1" checked>Sustain (EGT)</label>
+        <label><input type="checkbox" id="am1">Tremolo (AM)</label>
+        <label><input type="checkbox" id="vib1">Vibrato</label>
+        <label><input type="checkbox" id="ksr1">KSR</label>
+      </div>
+    </div>
+
+    <!-- CARRIER -->
+    <div class="panel car">
+      <h2>Operator 2 — Carrier</h2>
+      <div class="ctrl"><label>Waveform</label>
+        <select id="wf2"><option value="0">Sine</option><option value="1">Half-Sine</option><option value="2">Abs-Sine</option><option value="3">Quarter-Sine</option></select>
+        <output></output></div>
+      <div class="ctrl"><label>Freq Mult</label><input type="range" id="mult2" min="0" max="15" value="1"><output></output></div>
+      <div class="ctrl"><label>Total Level</label><input type="range" id="tl2" min="0" max="63" value="0"><output></output></div>
+      <div class="ctrl"><label>Attack</label><input type="range" id="ar2" min="0" max="15" value="15"><output></output></div>
+      <div class="ctrl"><label>Decay</label><input type="range" id="dr2" min="0" max="15" value="4"><output></output></div>
+      <div class="ctrl"><label>Sustain Lvl</label><input type="range" id="sl2" min="0" max="15" value="0"><output></output></div>
+      <div class="ctrl"><label>Release</label><input type="range" id="rr2" min="0" max="15" value="7"><output></output></div>
+      <div class="ctrl"><label>Key Scale Lvl</label><input type="range" id="ksl2" min="0" max="3" value="0"><output></output></div>
+      <div class="flags">
+        <label><input type="checkbox" id="egt2" checked>Sustain (EGT)</label>
+        <label><input type="checkbox" id="am2">Tremolo (AM)</label>
+        <label><input type="checkbox" id="vib2">Vibrato</label>
+        <label><input type="checkbox" id="ksr2">KSR</label>
+      </div>
+    </div>
+  </div>
+
+  <!-- CHANNEL -->
+  <div class="panel" style="margin-top:16px">
+    <h2>Channel</h2>
+    <div class="chrow">
+      <div style="min-width:240px">
+        <div class="ctrl"><label>Feedback</label><input type="range" id="fb" min="0" max="7" value="0"><output></output></div>
+      </div>
+      <div>
+        <div style="font-size:12px;color:var(--muted);margin-bottom:6px">Connection (algorithm)</div>
+        <div class="seg" id="conn">
+          <button data-v="0" class="on">FM &nbsp;(1→2)</button>
+          <button data-v="1">AM &nbsp;(1+2)</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- KEYBOARD -->
+  <div class="kbWrap">
+    <div class="piano" id="piano"></div>
+    <div class="hint">Play with your computer keys: <code>A W S E D F T G Y H U J K</code> (C through C). Use <code>Z</code> / <code>X</code> to change octave. Or click the keys.</div>
+  </div>
+
+  <details>
+    <summary>What is this? — the AdLib card, its chip, and the parameters</summary>
+    <p><b>The card.</b> The AdLib Music Synthesizer Card (Ad Lib Inc., Quebec, 1987) was the first widely adopted PC sound card. It made sound using <b>FM (frequency-modulation) synthesis</b> rather than samples.</p>
+    <p><b>The chip.</b> AdLib used the <b>Yamaha YM3812</b>, better known as <b>OPL2</b> ("FM Operator Type-L 2"), paired with a YM3014B DAC. OPL2 provides <b>9 channels</b>, each built from <b>2 operators</b> (an early AdLib prototype used the YM3526/OPL; production cards shipped the YM3812).</p>
+    <p><b>The voice.</b> Each operator is a sine-family oscillator with its own envelope. In <b>FM mode</b> operator 1 (the <i>modulator</i>) bends the pitch of operator 2 (the <i>carrier</i>), creating rich harmonics. In <b>AM mode</b> the two operators simply add together. This page is exactly <b>one</b> such channel.</p>
+    <p><b>Per-operator parameters (the things you can set):</b></p>
+    <ul>
+      <li><b>Waveform</b> — OPL2 added 4 shapes: Sine, Half-Sine, Abs-Sine, Quarter-Sine.</li>
+      <li><b>Frequency Multiplier</b> — the operator's pitch ratio vs. the note (×0.5 up to ×15).</li>
+      <li><b>Total Level</b> — output attenuation/volume (0 = loudest, 63 = silent). On the modulator this controls FM depth/brightness.</li>
+      <li><b>Attack / Decay / Sustain Level / Release</b> — the ADSR envelope rates that shape each note over time.</li>
+      <li><b>Key Scale Level (KSL)</b> — makes higher notes quieter, like a real instrument.</li>
+      <li><b>Sustain (EGT)</b> — on = note holds at sustain level (organ-like); off = note decays away (percussive).</li>
+      <li><b>Tremolo (AM)</b> / <b>Vibrato</b> — apply the chip's low-frequency amplitude / pitch wobble.</li>
+      <li><b>KSR</b> — Key Scale Rate; higher notes get faster envelopes.</li>
+    </ul>
+    <p><b>Per-channel parameters:</b> <b>Feedback</b> (operator 1 modulating itself for a grittier tone) and <b>Connection</b> (FM vs. AM algorithm).</p>
+    <p><i>Note: this is a faithful re-creation of the OPL2 voice model running in your browser's audio engine, not a cycle-exact hardware emulator — the envelope timings are approximations, so it sounds AdLib-ish and lets you explore every real parameter.</i></p>
+  </details>
+</div>
+
+<script>
+// ---------- OPL2-style FM engine, generated as an AudioWorklet via Blob URL ----------
+const WORKLET_SRC = `
+const MULT = [0.5,1,2,3,4,5,6,7,8,9,10,10,12,12,15,15];
+function wave(type, ph){
+  ph = ph - Math.floor(ph);
+  const s = Math.sin(2*Math.PI*ph);
+  if(type===0) return s;
+  if(type===1) return ph<0.5 ? s : 0;
+  if(type===2) return Math.abs(s);
+  const q = ph % 0.5; return q<0.25 ? Math.abs(s) : 0;
+}
+function rateToTime(r){ r=Math.max(0,Math.min(15,r)); return 0.0008*Math.pow(3125,(15-r)/15); }
+function tlAmp(tl){ return Math.pow(10, -tl*0.75/20); }
+function slAmp(sl){ return sl>=15 ? 0 : Math.pow(10, -sl*3/20); }
+
+class Op{
+  constructor(){ this.phase=0; this.level=0; this.state='off'; this.last1=0; this.last2=0; }
+  noteOn(){ this.state='attack'; }
+  noteOff(){ if(this.state!=='off') this.state='release'; }
+  env(d, sr){
+    switch(this.state){
+      case 'attack':{ this.level += 1/(d.at*sr); if(this.level>=1){this.level=1; this.state='decay';} break; }
+      case 'decay':{ this.level -= (1-d.sl)/(d.dt*sr); if(this.level<=d.sl){ this.level=d.sl; this.state='sustain'; } break; }
+      case 'sustain':{ if(!d.egt){ this.level -= 1/(d.rt*sr); if(this.level<=0){this.level=0; this.state='off';} } break; }
+      case 'release':{ this.level -= 1/(d.rt*sr); if(this.level<=0){this.level=0; this.state='off';} break; }
+    }
+    return this.level;
+  }
+}
+
+class OPL2Voice extends AudioWorkletProcessor{
+  constructor(){
+    super();
+    this.p = {
+      wf1:0,mult1:1,tl1:10,ar1:15,dr1:6,sl1:2,rr1:6,ksl1:0,egt1:1,am1:0,vib1:0,ksr1:0,
+      wf2:0,mult2:1,tl2:0,ar2:15,dr2:4,sl2:0,rr2:7,ksl2:0,egt2:1,am2:0,vib2:0,ksr2:0,
+      fb:0, conn:0, master:0.7
+    };
+    this.op1=new Op(); this.op2=new Op();
+    this.freq=440; this.midi=69; this.lfo=0;
+    this.recalc();
+    this.port.onmessage=(e)=>{
+      const m=e.data;
+      if(m.type==='param'){ this.p[m.name]=m.value; this.recalc(); }
+      else if(m.type==='note'){
+        if(m.on){ this.freq=m.freq; this.midi=m.midi; this.recalc(); this.op1.noteOn(); this.op2.noteOn(); }
+        else { this.op1.noteOff(); this.op2.noteOff(); }
+      }
+    };
+  }
+  derive(i){
+    const p=this.p, sr=sampleRate;
+    // key scale rate: higher notes -> faster envelopes
+    const ksrShift = p['ksr'+i] ? Math.floor((this.midi-60)/12) : 0;
+    const r=(v)=>Math.max(0,Math.min(15, v+ksrShift));
+    // key scale level attenuation (dB) by octaves above C4
+    const kslPerOct=[0,1.5,3,6][p['ksl'+i]];
+    const kslDb=Math.max(0, kslPerOct*(this.midi-60)/12);
+    return {
+      at:rateToTime(r(p['ar'+i])), dt:rateToTime(r(p['dr'+i])), rt:rateToTime(r(p['rr'+i])),
+      sl:slAmp(p['sl'+i]), tl:tlAmp(p['tl'+i])*Math.pow(10,-kslDb/20),
+      mult:MULT[p['mult'+i]], wf:p['wf'+i], egt:p['egt'+i], am:p['am'+i], vib:p['vib'+i]
+    };
+  }
+  recalc(){ this.d1=this.derive(1); this.d2=this.derive(2); }
+  process(_in, outputs){
+    const out=outputs[0], sr=sampleRate, p=this.p, d1=this.d1, d2=this.d2;
+    const base=this.freq/sr;
+    const fbAmt = p.fb===0 ? 0 : p.fb/7;
+    for(let n=0;n<out[0].length;n++){
+      this.lfo += 1/sr;
+      const vibLfo = Math.sin(2*Math.PI*6.06*this.lfo)*0.006;   // ~6Hz pitch wobble
+      const tremLfo = (0.5+0.5*Math.sin(2*Math.PI*3.7*this.lfo))*0.06; // amplitude wobble
+
+      // Operator 1 (modulator, with feedback)
+      const f1 = base*d1.mult*(1 + (d1.vib?vibLfo:0));
+      const e1 = this.op1.env(d1, sr);
+      const fb = fbAmt ? (this.op1.last1+this.op1.last2)*0.5*fbAmt : 0;
+      let o1 = wave(d1.wf, this.op1.phase + fb) * e1 * d1.tl * (d1.am?(1-tremLfo):1);
+      this.op1.last2=this.op1.last1; this.op1.last1=o1;
+      this.op1.phase += f1; if(this.op1.phase>1e6) this.op1.phase-=1e6;
+
+      // Operator 2 (carrier)
+      const f2 = base*d2.mult*(1 + (d2.vib?vibLfo:0));
+      const e2 = this.op2.env(d2, sr);
+      let sample;
+      if(p.conn===0){ // FM: op1 modulates op2 phase
+        sample = wave(d2.wf, this.op2.phase + o1) * e2 * d2.tl * (d2.am?(1-tremLfo):1);
+      } else {          // AM: add both operators
+        const c2 = wave(d2.wf, this.op2.phase) * e2 * d2.tl * (d2.am?(1-tremLfo):1);
+        sample = (o1 + c2)*0.5;
+      }
+      this.op2.phase += f2; if(this.op2.phase>1e6) this.op2.phase-=1e6;
+
+      const v = Math.tanh(sample*1.6) * 0.32 * p.master;
+      for(let c=0;c<out.length;c++) out[c][n]=v;
+    }
+    return true;
+  }
+}
+registerProcessor('opl2-voice', OPL2Voice);
+`;
+
+let ctx, node, ready=false;
+async function powerOn(){
+  if(ready) return;
+  ctx = new (window.AudioContext||window.webkitAudioContext)();
+  const url = URL.createObjectURL(new Blob([WORKLET_SRC],{type:'application/javascript'}));
+  await ctx.audioWorklet.addModule(url);
+  node = new AudioWorkletNode(ctx,'opl2-voice',{outputChannelCount:[2]});
+  node.connect(ctx.destination);
+  ready=true;
+  document.getElementById('power').textContent='● Powered On';
+  document.getElementById('power').style.background='#2ecc71';
+  pushAll();
+}
+function setParam(name,value){ if(node) node.port.postMessage({type:'param',name,value:+value}); }
+
+// ---------- wire up controls ----------
+const PARAMS=['wf1','mult1','tl1','ar1','dr1','sl1','rr1','ksl1',
+              'wf2','mult2','tl2','ar2','dr2','sl2','rr2','ksl2','fb','master'];
+const FLAGS=['egt1','am1','vib1','ksr1','egt2','am2','vib2','ksr2'];
+function bindRange(id){
+  const el=document.getElementById(id);
+  const out=el.parentElement.querySelector('output');
+  const upd=()=>{ if(out) out.textContent=el.value; setParam(id, id==='master'?el.value/100:el.value); };
+  el.addEventListener('input',upd); upd();
+}
+PARAMS.forEach(id=>{ const el=document.getElementById(id); if(el.tagName==='SELECT'){ el.addEventListener('change',()=>setParam(id,el.value)); } else bindRange(id); });
+FLAGS.forEach(id=>{ const el=document.getElementById(id); el.addEventListener('change',()=>setParam(id, el.checked?1:0)); });
+// connection segmented control
+document.querySelectorAll('#conn button').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('#conn button').forEach(x=>x.classList.remove('on'));
+  b.classList.add('on'); setParam('conn', b.dataset.v);
+}));
+function pushAll(){
+  PARAMS.forEach(id=>{ const el=document.getElementById(id); setParam(id, id==='master'?el.value/100:el.value); });
+  FLAGS.forEach(id=>{ const el=document.getElementById(id); setParam(id, el.checked?1:0); });
+  const on=document.querySelector('#conn button.on'); setParam('conn', on?on.dataset.v:0);
+}
+
+// ---------- keyboard / piano ----------
+let octave=4;
+const NOTES=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const isBlack=n=>NOTES[n%12].includes('#');
+function midiToFreq(m){ return 440*Math.pow(2,(m-69)/12); }
+
+const piano=document.getElementById('piano');
+function buildPiano(){
+  piano.innerHTML='';
+  const startMidi=(octave+1)*12; // C of current octave
+  const whites=[]; const layout=[];
+  for(let i=0;i<=12;i++){ layout.push(startMidi+i); } // C..C (2 octaves span shown as 1.x)
+  // build white keys first
+  const order=layout.filter(m=>!isBlack(m));
+  order.forEach(m=>{
+    const k=document.createElement('div'); k.className='key'; k.dataset.midi=m;
+    k.innerHTML='<span>'+NOTES[m%12]+(Math.floor(m/12)-1)+'</span>';
+    piano.appendChild(k); whites.push(k);
+  });
+  // overlay black keys
+  requestAnimationFrame(()=>{
+    const blacks=layout.filter(m=>isBlack(m));
+    blacks.forEach(m=>{
+      // find preceding white key
+      let pw=m-1; while(isBlack(pw)) pw--;
+      const wEl=piano.querySelector('.key[data-midi="'+pw+'"]');
+      if(!wEl) return;
+      const k=document.createElement('div'); k.className='key black'; k.dataset.midi=m;
+      const left=wEl.offsetLeft+wEl.offsetWidth-(piano.clientWidth*0.025);
+      k.style.left=left+'px'; k.style.top='10px';
+      piano.appendChild(k);
+    });
+  });
+  bindPointer();
+}
+function bindPointer(){
+  piano.querySelectorAll('.key').forEach(k=>{
+    k.addEventListener('pointerdown',e=>{ e.preventDefault(); noteOn(+k.dataset.midi); });
+    k.addEventListener('pointerup',()=>noteOff(+k.dataset.midi));
+    k.addEventListener('pointerleave',e=>{ if(e.buttons) noteOff(+k.dataset.midi); });
+  });
+}
+
+const held=new Set();
+async function noteOn(midi){
+  await powerOn(); if(ctx.state==='suspended') ctx.resume();
+  held.add(midi);
+  node.port.postMessage({type:'note',on:true,freq:midiToFreq(midi),midi});
+  const el=piano.querySelector('.key[data-midi="'+midi+'"]'); if(el) el.classList.add('active');
+}
+function noteOff(midi){
+  held.delete(midi);
+  const el=piano.querySelector('.key[data-midi="'+midi+'"]'); if(el) el.classList.remove('active');
+  if(held.size===0){ node && node.port.postMessage({type:'note',on:false}); }
+  else { const last=[...held].pop(); node && node.port.postMessage({type:'note',on:true,freq:midiToFreq(last),midi:last}); }
+}
+
+// computer keyboard mapping
+const KEYMAP={a:0,w:1,s:2,e:3,d:4,f:5,t:6,g:7,y:8,h:9,u:10,j:11,k:12,o:13,l:14,p:15};
+const downKeys=new Set();
+window.addEventListener('keydown',e=>{
+  const k=e.key.toLowerCase();
+  if(k==='z'){ octave=Math.max(1,octave-1); buildPiano(); return; }
+  if(k==='x'){ octave=Math.min(7,octave+1); buildPiano(); return; }
+  if(k in KEYMAP && !downKeys.has(k)){ downKeys.add(k); noteOn((octave+1)*12+KEYMAP[k]); }
+});
+window.addEventListener('keyup',e=>{
+  const k=e.key.toLowerCase();
+  if(k in KEYMAP){ downKeys.delete(k); noteOff((octave+1)*12+KEYMAP[k]); }
+});
+
+// ---------- presets ----------
+const PRESETS={
+  'Electric Piano':{wf1:0,mult1:1,tl1:18,ar1:15,dr1:6,sl1:3,rr1:6,wf2:0,mult2:1,tl2:0,ar2:15,dr2:5,sl2:2,rr2:6,fb:1,conn:0,egt1:0,egt2:0},
+  'Brass':{wf1:0,mult1:1,tl1:8,ar1:12,dr1:4,sl1:1,rr1:7,wf2:0,mult2:1,tl2:0,ar2:11,dr2:3,sl2:0,rr2:7,fb:2,conn:0,egt1:1,egt2:1},
+  'Bell':{wf1:0,mult1:3,tl1:12,ar1:15,dr1:9,sl1:6,rr1:8,wf2:0,mult2:7,tl2:0,ar2:15,dr2:8,sl2:5,rr2:8,fb:0,conn:0,egt1:0,egt2:0},
+  'Organ':{wf1:0,mult1:1,tl1:6,ar1:15,dr1:0,sl1:0,rr1:6,wf2:0,mult2:2,tl2:0,ar2:15,dr2:0,sl2:0,rr2:6,fb:0,conn:1,egt1:1,egt2:1},
+  'Wood Bass':{wf1:0,mult1:1,tl1:14,ar1:15,dr1:8,sl1:4,rr1:7,wf2:0,mult2:1,tl2:0,ar2:15,dr2:7,sl2:3,rr2:7,fb:3,conn:0,egt1:0,egt2:0},
+  'Buzzy Lead':{wf1:3,mult1:2,tl1:6,ar1:15,dr1:5,sl1:2,rr1:6,wf2:1,mult2:1,tl2:0,ar2:15,dr2:4,sl2:1,rr2:6,fb:4,conn:0,egt1:1,egt2:1}
+};
+const presetBox=document.getElementById('presets');
+Object.keys(PRESETS).forEach(name=>{
+  const b=document.createElement('button'); b.textContent=name;
+  b.addEventListener('click',()=>applyPreset(PRESETS[name])); presetBox.appendChild(b);
+});
+function applyPreset(p){
+  for(const [id,v] of Object.entries(p)){
+    const el=document.getElementById(id); if(!el) continue;
+    if(id==='conn'){ document.querySelectorAll('#conn button').forEach(x=>x.classList.toggle('on',+x.dataset.v===v)); setParam('conn',v); continue; }
+    if(el.type==='checkbox'){ el.checked=!!v; el.dispatchEvent(new Event('change')); continue; }
+    el.value=v;
+    el.dispatchEvent(new Event(el.tagName==='SELECT'?'change':'input'));
+  }
+}
+
+document.getElementById('power').addEventListener('click',powerOn);
+buildPiano();
+window.addEventListener('resize',()=>buildPiano());
+</script>
+</body>
+</html>
