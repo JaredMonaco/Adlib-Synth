@@ -1,0 +1,46 @@
+{
+  "title": "Ultima VI — Intro Theme (single-voice arrangement)",
+  "note": "A monophonic, single-voice arrangement of the classic Ultima theme ('Stones'), hand-entered for one OPL2 voice. This is an approximation you can freely correct: every note and operator change lives in this file. Notes use standard names (C4, D#5...). 'beat' is the start time in beats; 'dur' is the length in beats; tempo is in beats-per-minute. 'patch' events change the synth's operators mid-song.",
+  "tempo": 96,
+  "events": [
+    { "beat": 0,  "type": "patch", "params": { "wf1": 0, "mult1": 1, "tl1": 8, "ar1": 15, "dr1": 2, "sl1": 0, "rr1": 7, "ksl1": 0, "egt1": 1, "wf2": 0, "mult2": 1, "tl2": 0, "ar2": 15, "dr2": 2, "sl2": 0, "rr2": 7, "ksl2": 0, "egt2": 1, "fb": 1, "conn": 1 } },
+
+    { "beat": 0,  "type": "note", "note": "D4", "dur": 1 },
+    { "beat": 1,  "type": "note", "note": "F4", "dur": 1 },
+    { "beat": 2,  "type": "note", "note": "A4", "dur": 2 },
+    { "beat": 4,  "type": "note", "note": "G4", "dur": 1 },
+    { "beat": 5,  "type": "note", "note": "F4", "dur": 1 },
+    { "beat": 6,  "type": "note", "note": "E4", "dur": 2 },
+    { "beat": 8,  "type": "note", "note": "F4", "dur": 1 },
+    { "beat": 9,  "type": "note", "note": "G4", "dur": 1 },
+    { "beat": 10, "type": "note", "note": "A4", "dur": 1 },
+    { "beat": 11, "type": "note", "note": "F4", "dur": 1 },
+    { "beat": 12, "type": "note", "note": "D4", "dur": 4 },
+
+    { "beat": 16, "type": "patch", "params": { "wf1": 0, "mult1": 1, "tl1": 6, "ar1": 13, "dr1": 4, "sl1": 1, "rr1": 7, "ksl1": 0, "egt1": 1, "wf2": 0, "mult2": 1, "tl2": 0, "ar2": 12, "dr2": 3, "sl2": 0, "rr2": 7, "ksl2": 0, "egt2": 1, "fb": 3, "conn": 0 } },
+
+    { "beat": 16, "type": "note", "note": "A4", "dur": 1 },
+    { "beat": 17, "type": "note", "note": "A4", "dur": 1 },
+    { "beat": 18, "type": "note", "note": "C5", "dur": 2 },
+    { "beat": 20, "type": "note", "note": "D5", "dur": 1 },
+    { "beat": 21, "type": "note", "note": "C5", "dur": 1 },
+    { "beat": 22, "type": "note", "note": "A4", "dur": 2 },
+    { "beat": 24, "type": "note", "note": "G4", "dur": 1 },
+    { "beat": 25, "type": "note", "note": "A4", "dur": 1 },
+    { "beat": 26, "type": "note", "note": "F4", "dur": 1 },
+    { "beat": 27, "type": "note", "note": "E4", "dur": 1 },
+    { "beat": 28, "type": "note", "note": "D4", "dur": 4 },
+
+    { "beat": 32, "type": "patch", "params": { "wf1": 0, "mult1": 1, "tl1": 8, "ar1": 15, "dr1": 2, "sl1": 0, "rr1": 7, "ksl1": 0, "egt1": 1, "wf2": 0, "mult2": 1, "tl2": 0, "ar2": 15, "dr2": 2, "sl2": 0, "rr2": 7, "ksl2": 0, "egt2": 1, "fb": 1, "conn": 1 } },
+
+    { "beat": 32, "type": "note", "note": "D4", "dur": 1 },
+    { "beat": 33, "type": "note", "note": "F4", "dur": 1 },
+    { "beat": 34, "type": "note", "note": "A4", "dur": 2 },
+    { "beat": 36, "type": "note", "note": "G4", "dur": 1 },
+    { "beat": 37, "type": "note", "note": "F4", "dur": 1 },
+    { "beat": 38, "type": "note", "note": "E4", "dur": 2 },
+    { "beat": 40, "type": "note", "note": "D4", "dur": 2 },
+    { "beat": 42, "type": "note", "note": "A4", "dur": 2 },
+    { "beat": 44, "type": "note", "note": "D5", "dur": 4 }
+  ]
+}

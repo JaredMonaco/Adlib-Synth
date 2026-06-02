@@ -52,6 +52,29 @@ This app is exactly **one** such channel (monophonic, last-note priority — tru
 - Or click the on-screen piano.
 - Try the **preset** buttons (Electric Piano, Brass, Bell, Organ, Wood Bass, Buzzy Lead) as starting points.
 
+## Play the Ultima VI intro
+
+Click **♪ Play Ultima VI Intro**. The button's code:
+
+1. **Reads a separate song file**, [`ultima6-intro.json`](ultima6-intro.json) — a simple, standard JSON "score".
+2. **Plays it through this one voice** in real time, **moving the operator sliders on screen** whenever the song changes its sound (it starts on an organ-like AM patch, switches to a brighter FM brass patch, then returns).
+3. **Lights up each key** as it sounds, so you can watch the melody being played.
+
+Press the button again (now **■ Stop**) to stop early; it auto-stops at the end.
+
+### The song file format
+
+`ultima6-intro.json` is plain text you can open and edit:
+
+- `tempo` — speed in beats per minute.
+- `events` — a time-ordered list. Each event has a `beat` (when it happens):
+  - `{"beat":2,"type":"note","note":"A4","dur":2}` — play note **A4** for 2 beats. Notes use standard names (`C4`, `D#5`, `Bb3`).
+  - `{"beat":16,"type":"patch","params":{...}}` — change the operators mid-song (the `params` are the same slider names used in the app, e.g. `tl1`, `fb`, `conn`).
+
+Because the music lives entirely in this file, **you can correct or replace the tune by editing it** — no programming needed.
+
+> The included melody is a **single-voice arrangement** (the lead line) of the Ultima theme, hand-entered as a best-effort approximation. The original game played a fuller multi-channel version; this one voice carries the melody.
+
 ## Accuracy note
 
 The audio engine faithfully reproduces the OPL2 **voice model** (2 operators, 4 waveforms, FM/AM algorithms, feedback, ADSR, KSL/KSR, tremolo/vibrato) using the browser's Web Audio engine. It is **not** a cycle-exact hardware emulator — envelope timings are reasonable approximations — so it sounds AdLib-ish while letting you explore every real parameter.

@@ -74,6 +74,8 @@
   .hint{color:var(--muted); font-size:12px; margin-top:8px}
   .topbar{display:flex; align-items:center; gap:16px; flex-wrap:wrap; margin-bottom:14px}
   .power{background:var(--accent); color:#000; border:0; border-radius:8px; padding:10px 18px; font-weight:700; cursor:pointer}
+  .playbtn{background:var(--accent2)}                       /* the "Play Ultima VI Intro" button (blue) */
+  .playbtn.playing{background:#e74c3c; color:#fff}          /* turns red and says Stop while playing */
   .master{display:flex; align-items:center; gap:8px}
   /* The collapsible explainer box at the bottom */
   details{margin-top:22px; background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:6px 16px}
@@ -95,6 +97,8 @@
       <span style="font-size:12px;color:var(--muted)">Master</span>
       <input type="range" id="master" min="0" max="100" value="70" style="width:140px">
     </div>
+    <!-- Plays the Ultima VI intro from the separate ultima6-intro.json file -->
+    <button class="power playbtn" id="playSong" title="Single-voice arrangement, editable in ultima6-intro.json">&#9834; Play Ultima VI Intro</button>
     <div class="presets" id="presets"></div>             <!-- preset buttons get added here by JavaScript -->
   </div>
 
@@ -407,7 +411,7 @@ function buildPiano(){
   piano.innerHTML='';                                  // clear any existing keys
   const startMidi=(octave+1)*12;                       // the first note (C) of this octave
   const layout=[];
-  for(let i=0;i<=12;i++){ layout.push(startMidi+i); }  // one octave: C up to the next C
+  for(let i=0;i<=24;i++){ layout.push(startMidi+i); }  // two octaves: C up to two C's higher (so song notes are visible)
   // White keys go in first, as a normal row.
   const order=layout.filter(m=>!isBlack(m));
   order.forEach(m=>{
@@ -504,9 +508,88 @@ function applyPreset(p){
 }
 
 // ============================================================================
+//  PART 6.5 — THE SONG PLAYER ("Play Ultima VI Intro")
+//  Reads the separate ultima6-intro.json file and plays it through this very
+//  same single voice: it sends notes to the engine, MOVES the operator sliders
+//  in real time when the song changes patch, and lights up each key as it sounds.
+// ============================================================================
+
+// Turn a standard note name ("C4", "D#5", "Bb3") into a note number the engine uses.
+function noteNameToMidi(s){
+  const m=s.match(/^([A-G])(#|b)?(-?\d+)$/);                 // split into letter, sharp/flat, octave
+  const base={C:0,D:2,E:4,F:5,G:7,A:9,B:11}[m[1]];           // semitone of the letter
+  const semi=base + (m[2]==='#'?1:m[2]==='b'?-1:0);          // nudge for sharp/flat
+  return semi + (parseInt(m[3],10)+1)*12;                    // add the octave -> final note number
+}
+
+let playing=false;          // is the song currently playing?
+let timers=[];              // every scheduled action, so we can cancel them on Stop
+
+const playBtn=document.getElementById('playSong');
+function setPlayBtn(on){     // swap the button between "Play" and "Stop"
+  playing=on;
+  playBtn.classList.toggle('playing',on);
+  playBtn.innerHTML = on ? '&#9632; Stop' : '&#9834; Play Ultima VI Intro';
+}
+
+// Light a key on/off to show it being played (only if that key is on screen).
+function highlight(midi,on){
+  const el=piano.querySelector('.key[data-midi="'+midi+'"]');
+  if(el) el.classList.toggle('active',on);
+}
+// Play one melody note: tell the engine to sound it + light the key, then release.
+function songNote(midi,durMs){
+  if(!playing || !node) return;
+  node.port.postMessage({type:'note',on:true,freq:midiToFreq(midi),midi}); // start the note
+  highlight(midi,true);
+  timers.push(setTimeout(()=>{                                             // later, end the note
+    node && node.port.postMessage({type:'note',on:false});
+    highlight(midi,false);
+  }, durMs));
+}
+
+// The Play/Stop button handler.
+async function toggleSong(){
+  if(playing){ stopSong(); return; }            // second press = stop
+  await powerOn();                              // make sure audio is on
+  if(ctx.state==='suspended') ctx.resume();
+  let data;
+  try{
+    data = await fetch('ultima6-intro.json').then(r=>r.json());   // load the song file
+  }catch(err){
+    alert('Could not load ultima6-intro.json.\\nThis works on the hosted site (GitHub Pages). If you opened the file directly from your disk, your browser may block reading the song file for security — use the hosted link instead.');
+    return;
+  }
+  octave=4; buildPiano();                       // show the octaves the song uses, fresh keyboard
+  setPlayBtn(true);
+  const beatMs=60000/data.tempo;                // how many milliseconds one beat lasts
+  let endBeat=0;
+  data.events.forEach(ev=>{                      // schedule every event at its beat time
+    const t=ev.beat*beatMs;
+    if(ev.type==='patch'){
+      // Move the real operator controls (which also updates the engine) -> you SEE them change.
+      timers.push(setTimeout(()=>{ if(playing) applyPreset(ev.params); }, t));
+    } else if(ev.type==='note'){
+      const midi=noteNameToMidi(ev.note);
+      endBeat=Math.max(endBeat, ev.beat+ev.dur);
+      timers.push(setTimeout(()=>songNote(midi, ev.dur*beatMs*0.92), t)); // 0.92 leaves a tiny gap between notes
+    }
+  });
+  timers.push(setTimeout(stopSong, endBeat*beatMs+400));  // auto-stop shortly after the last note
+}
+// Stop playback: cancel everything, silence the voice, clear all lit keys.
+function stopSong(){
+  setPlayBtn(false);
+  timers.forEach(clearTimeout); timers=[];
+  node && node.port.postMessage({type:'note',on:false});
+  piano.querySelectorAll('.key.active').forEach(k=>k.classList.remove('active'));
+}
+
+// ============================================================================
 //  PART 7 — START EVERYTHING
 // ============================================================================
 document.getElementById('power').addEventListener('click',powerOn);   // the Power On button
+playBtn.addEventListener('click',toggleSong);                         // the Play Ultima VI Intro button
 buildPiano();                                                         // draw the keyboard now
 window.addEventListener('resize',()=>buildPiano());                   // redraw if the window resizes
 </script>
